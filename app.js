@@ -1,5 +1,5 @@
 // Pega aquí la URL de tu implementación de Google Apps Script
-const API_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT';
+const API_URL ='https://script.google.com/macros/s/AKfycbzVlw4FtoxEGapnqyFjGoKvBPx6fVuuMIwHTI9gTu6zm1R0ym1QjDQE45l8LYFy-HBY/exec';
 
 let chartInstance = null;
 
