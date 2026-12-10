@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1b6b51" />
+  <title>Finanzas Personales</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1>Mis Finanzas</h1>
+    <button id="btn-sync" aria-label="Sincronizar">↻</button>
+  </header>
+
+  <main class="container">
+    <!-- Tarjetas KPI -->
+    <section class="kpi-grid">
+      <article class="kpi-card balance">
+        <span>Balance Disponible</span>
+        <strong id="kpi-balance">$0</strong>
+      </article>
+      <article class="kpi-card income">
+        <span>Ingresos</span>
+        <strong id="kpi-ingresos">$0</strong>
+      </article>
+      <article class="kpi-card expense">
+        <span>Gastos</span>
+        <strong id="kpi-gastos">$0</strong>
+      </article>
+      <article class="kpi-card savings">
+        <span>Ahorros</span>
+        <strong id="kpi-ahorros">$0</strong>
+      </article>
+    </section>
+
+    <!-- Formulario de registro rápido -->
+    <section class="card form-section">
+      <h2>Nuevo Movimiento</h2>
+      <form id="tx-form">
+        <div class="form-row">
+          <select id="tipo" required>
+            <option value="Gasto">Gasto</option>
+            <option value="Ingreso">Ingreso</option>
+            <option value="Ahorro">Ahorro</option>
+          </select>
+          <select id="cuenta" required>
+            <option value="Nequi">Nequi</option>
+            <option value="Bancolombia">Bancolombia</option>
+            <option value="Nu Colombia">Nu Colombia</option>
+            <option value="Efectivo">Efectivo</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <select id="categoria" required>
+            <option value="Alimentación">Alimentación</option>
+            <option value="Transporte">Transporte</option>
+            <option value="Vivienda">Vivienda</option>
+            <option value="Servicios">Servicios</option>
+            <option value="Educación">Educación</option>
+            <option value="Entretenimiento">Entretenimiento</option>
+            <option value="Salario">Salario</option>
+            <option value="Freelance">Freelance</option>
+            <option value="Ahorro/Inversión">Ahorro/Inversión</option>
+            <option value="Otros">Otros</option>
+          </select>
+          <input type="date" id="fecha" required />
+        </div>
+
+        <input type="number" id="monto" placeholder="Monto (COP)" min="1" required />
+        <input type="text" id="descripcion" placeholder="Descripción (opcional)" />
+        <button type="submit" id="btn-submit">Guardar en la nube</button>
+      </form>
+    </section>
+
+    <!-- Gráfico dinámico -->
+    <section class="card">
+      <h2>Gastos por Categoría</h2>
+      <div class="chart-wrapper">
+        <canvas id="expenseChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Últimos movimientos -->
+    <section class="card">
+      <h2>Últimos Movimientos</h2>
+      <ul id="tx-list" class="tx-list"></ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
