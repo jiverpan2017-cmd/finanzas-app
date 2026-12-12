@@ -1,15 +1,18 @@
 {
-  "name": "Finanzas Personales",
-  "short_name": "Finanzas",
-  "start_url": "./index.html",
+  "name": "Finanzas Personales Pro",
+  "short_name": "Finanzas Pro",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f3f6f4",
   "theme_color": "#1b6b51",
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/2344/2344132.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
