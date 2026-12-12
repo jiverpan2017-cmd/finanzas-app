@@ -38,7 +38,7 @@ body {
 }
 
 .app-header h1 { font-size: 1.15rem; }
-.app-header small { font-size: 0.75rem; opacity: 0.85; }
+.app-header small { font-size: 0.75rem; opacity: 0.9; }
 
 .header-actions { display: flex; gap: 0.5rem; }
 
@@ -53,7 +53,7 @@ body {
 }
 
 .container {
-  max-width: 760px;
+  max-width: 780px;
   margin: 0 auto;
   padding: 1rem;
   display: flex;
@@ -68,7 +68,7 @@ body {
   gap: 1rem;
 }
 
-.filter-bar input { max-width: 180px; }
+.filter-bar input { max-width: 190px; }
 
 .kpi-grid {
   display: grid;
@@ -95,7 +95,7 @@ body {
 .kpi-card.balance strong { color: var(--primary); }
 .kpi-card.income strong { color: var(--income); }
 .kpi-card.expense strong { color: var(--expense); }
-.kpi-card.savings strong { color: var(--savings); }
+.kpi-card.debt strong { color: #b91c1c; }
 
 .card {
   background: var(--card);
@@ -161,8 +161,6 @@ button[type="submit"] {
   cursor: pointer;
 }
 
-button[type="submit"]:disabled { opacity: 0.6; }
-
 .badge-expense {
   background: #fee2e2;
   color: var(--expense);
@@ -170,6 +168,94 @@ button[type="submit"]:disabled { opacity: 0.6; }
   border-radius: 8px;
   font-size: 0.85rem;
   font-weight: 700;
+}
+
+.badge-info {
+  background: #e0f2fe;
+  color: var(--savings);
+  padding: 0.25rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Tarjeta de Crédito Visual */
+.credit-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+}
+
+@media (min-width: 600px) {
+  .credit-cards-grid { grid-template-columns: 1fr 1fr; }
+}
+
+.cc-visual {
+  background: linear-gradient(135deg, #0f172a 0%, #1b6b51 100%);
+  color: #fff;
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18);
+}
+
+.cc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+.cc-chip {
+  width: 34px;
+  height: 24px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #facc15, #ca8a04);
+  display: inline-block;
+}
+
+.cc-amount-box strong {
+  font-size: 1.3rem;
+  display: block;
+}
+
+.cc-amount-box small {
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.cc-slider-box {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0.6rem;
+  border-radius: 10px;
+}
+
+.cc-slider-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  margin-bottom: 0.35rem;
+}
+
+.cc-slider-box input[type="range"] {
+  padding: 0;
+  border: none;
+  accent-color: #4ade80;
+  cursor: pointer;
+}
+
+.btn-pay-cc {
+  background: #22c55e;
+  color: #052e16;
+  border: none;
+  padding: 0.5rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
 }
 
 .table-responsive { overflow-x: auto; }
@@ -208,7 +294,7 @@ button[type="submit"]:disabled { opacity: 0.6; }
 .tx-info small { color: var(--muted); font-size: 0.78rem; }
 
 .tx-amount.Ingreso { color: var(--income); font-weight: 600; }
-.tx-amount.Gasto, .tx-amount.Crédito, .tx-amount.Suscripción, .tx-amount.Préstamo {
+.tx-amount.Gasto, .tx-amount.Crédito, .tx-amount.Suscripción, .tx-amount.Tarjeta\ de\ Crédito {
   color: var(--expense);
   font-weight: 600;
 }
