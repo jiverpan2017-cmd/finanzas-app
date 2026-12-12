@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#1b6b51" />
-  <title>Finanzas Personales Pro</title>
+  <meta name="theme-color" content="#0f2942" />
+  <title>Finanzas Personales | Panel Corporativo</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -12,57 +12,66 @@
 </head>
 <body>
   <header class="app-header">
-    <div>
-      <h1>Mis Finanzas</h1>
+    <div class="brand-block">
+      <span class="brand-tag">CONTROL FINANCIERO</span>
+      <h1>Finanzas Personales</h1>
       <small id="sync-status">Conectando...</small>
     </div>
     <div class="header-actions">
-      <button id="btn-pdf" title="Exportar informe PDF">PDF</button>
-      <button id="btn-sync" aria-label="Sincronizar">↻</button>
+      <button type="button" id="btn-pdf" title="Exportar informe PDF">Exportar PDF</button>
+      <button type="button" id="btn-sync" aria-label="Sincronizar">↻ Sincronizar</button>
     </div>
   </header>
 
   <main class="container" id="report-area">
-    <!-- Filtro de Mes -->
-    <section class="card filter-bar">
-      <label for="filtro-mes">Mes del informe:</label>
-      <input type="month" id="filtro-mes" />
+    <!-- 01. Periodo y Resumen Ejecutivo -->
+    <section class="corp-section">
+      <div class="section-banner">
+        <span class="sec-code">01</span>
+        <h2>Periodo y Resumen Ejecutivo</h2>
+      </div>
+
+      <div class="filter-bar">
+        <label for="filtro-mes">Mes del informe:</label>
+        <input type="month" id="filtro-mes" />
+      </div>
+
+      <!-- Dos íconos/tarjetas en paralelo: Total Ingresos y Total Gastos -->
+      <div class="parallel-totals">
+        <article class="parallel-card income-card">
+          <div class="parallel-icon" aria-hidden="true">↑</div>
+          <div class="parallel-info">
+            <span>Total Ingresos</span>
+            <strong id="icon-total-ingresos">$0</strong>
+          </div>
+        </article>
+
+        <article class="parallel-card expense-card">
+          <div class="parallel-icon" aria-hidden="true">↓</div>
+          <div class="parallel-info">
+            <span>Total Gastos</span>
+            <strong id="icon-total-gastos">$0</strong>
+          </div>
+        </article>
+      </div>
+
+      <!-- KPI secundarios -->
+      <div class="kpi-grid">
+        <article class="kpi-card balance">
+          <span>Balance Disponible</span>
+          <strong id="kpi-balance">$0</strong>
+        </article>
+        <article class="kpi-card debt">
+          <span>Deudas Pendientes</span>
+          <strong id="kpi-deudas">$0</strong>
+        </article>
+      </div>
     </section>
 
-    <!-- Dos íconos/tarjetas en paralelo: Total Ingresos y Total Gastos -->
-    <section class="parallel-totals">
-      <article class="parallel-card income-card">
-        <div class="parallel-icon" aria-hidden="true">↑</div>
-        <div class="parallel-info">
-          <span>Total Ingresos</span>
-          <strong id="icon-total-ingresos">$0</strong>
-        </div>
-      </article>
-
-      <article class="parallel-card expense-card">
-        <div class="parallel-icon" aria-hidden="true">↓</div>
-        <div class="parallel-info">
-          <span>Total Gastos</span>
-          <strong id="icon-total-gastos">$0</strong>
-        </div>
-      </article>
-    </section>
-
-    <!-- Tarjetas KPI secundarias -->
-    <section class="kpi-grid">
-      <article class="kpi-card balance">
-        <span>Balance Disponible</span>
-        <strong id="kpi-balance">$0</strong>
-      </article>
-      <article class="kpi-card debt">
-        <span>Deudas Pendientes</span>
-        <strong id="kpi-deudas">$0</strong>
-      </article>
-    </section>
-
-    <!-- Formulario dinámico -->
-    <section class="card form-section" data-html2canvas-ignore="true">
-      <div class="form-header">
+    <!-- 02. Registro de Movimientos -->
+    <section class="corp-section" data-html2canvas-ignore="true">
+      <div class="section-banner">
+        <span class="sec-code">02</span>
         <h2>Nuevo Movimiento / Deuda</h2>
         <button type="button" id="btn-quick-salary" class="btn-chip">+ Salario rápido</button>
       </div>
@@ -74,11 +83,12 @@
             <select id="tipo" required>
               <option value="Gasto">Gasto</option>
               <option value="Ingreso">Ingreso / Salario</option>
-              <option value="Tarjeta de Crédito">Tarjeta de Crédito (Deuda/Compra)</option>
-              <option value="Crédito">Crédito / Préstamo (Deuda)</option>
+              <option value="Tarjeta de Crédito">Tarjeta de Crédito</option>
+              <option value="Crédito">Crédito</option>
+              <option value="Préstamo">Préstamo</option>
+              <option value="Suscripción">Suscripción</option>
               <option value="Transferencia">Transferencia</option>
               <option value="Ahorro">Ahorro</option>
-              <option value="Suscripción">Suscripción</option>
             </select>
           </div>
           <div>
@@ -105,7 +115,7 @@
 
         <div class="form-row">
           <div>
-            <label for="cuenta" id="label-cuenta">Cuenta / Tarjeta / Acreedor</label>
+            <label for="cuenta" id="label-cuenta">Cuenta / Referencia</label>
             <input type="text" id="cuenta" list="lista-cuentas" placeholder="Ej: Nequi, Bancolombia, Crédito Moto" required />
             <datalist id="lista-cuentas">
               <option value="Nequi"></option>
@@ -151,34 +161,36 @@
       </form>
     </section>
 
-    <!-- Tarjetas de Crédito con Porcentaje de Pago (0% a 100%) -->
-    <section class="card">
-      <div class="table-header">
+    <!-- 03. Tarjetas de Crédito (0% a 100%) -->
+    <section class="corp-section">
+      <div class="section-banner">
+        <span class="sec-code">03</span>
         <h2>Tarjetas de Crédito y Porcentaje de Pago</h2>
         <span class="badge-info">0% – 100%</span>
       </div>
       <div id="credit-cards-container" class="credit-cards-grid"></div>
     </section>
 
-    <!-- Deudas con Ícono y Apartado Abonar Deudas -->
-    <section class="card">
-      <div class="table-header">
-        <h2>Deudas Registradas</h2>
+    <!-- 04. Deudas, Abonos y Eliminación -->
+    <section class="corp-section">
+      <div class="section-banner">
+        <span class="sec-code">04</span>
+        <h2>Deudas por Tipo de Movimiento</h2>
         <span id="deudas-total" class="badge-expense">$0</span>
       </div>
 
-      <!-- Tarjetas visuales con ícono para cada deuda -->
+      <!-- Tarjetas visuales con ícono para cada deuda / variable -->
       <div id="debt-icons-grid" class="debt-cards-grid"></div>
 
-      <!-- Apartado: Abonar deudas -->
-      <div class="abono-box" data-html2canvas-ignore="true">
+      <!-- Sub-bloque: Abonar deudas -->
+      <div class="sub-panel" data-html2canvas-ignore="true">
         <h3>Abonar deudas</h3>
         <form id="abono-deuda-form" class="abono-form">
           <div class="form-row">
             <div>
               <label for="deuda-select">Seleccionar deuda</label>
               <select id="deuda-select" required>
-                <option value="">No hay deudas pendientes</option>
+                <option value="">No hay deudas registradas</option>
               </select>
             </div>
             <div>
@@ -202,11 +214,30 @@
           </div>
         </form>
       </div>
+
+      <!-- Sub-bloque: Eliminar deudas -->
+      <div class="sub-panel danger-panel" data-html2canvas-ignore="true">
+        <h3>Eliminar deudas</h3>
+        <form id="eliminar-deuda-form" class="abono-form">
+          <div class="form-row">
+            <div>
+              <label for="eliminar-deuda-select">Seleccionar deuda a eliminar</label>
+              <select id="eliminar-deuda-select" required>
+                <option value="">No hay deudas registradas</option>
+              </select>
+            </div>
+            <div class="abono-btn-wrap">
+              <button type="submit" id="btn-eliminar-deuda" class="btn-danger">Eliminar deuda</button>
+            </div>
+          </div>
+        </form>
+      </div>
     </section>
 
-    <!-- Tabla de Gastos del Mes -->
-    <section class="card">
-      <div class="table-header">
+    <!-- 05. Tabla de Gastos del Mes -->
+    <section class="corp-section">
+      <div class="section-banner">
+        <span class="sec-code">05</span>
         <h2>Tabla de Gastos del Mes</h2>
         <span id="tabla-total" class="badge-expense">$0</span>
       </div>
@@ -226,18 +257,21 @@
       </div>
     </section>
 
-    <!-- Gráfico dinámico -->
-    <section class="card">
-      <h2>Distribución de Gastos del Mes</h2>
+    <!-- 06. Gráficos e Historial -->
+    <section class="corp-section">
+      <div class="section-banner">
+        <span class="sec-code">06</span>
+        <h2>Distribución e Historial del Mes</h2>
+      </div>
+
       <div class="chart-wrapper">
         <canvas id="expenseChart"></canvas>
       </div>
-    </section>
 
-    <!-- Historial general -->
-    <section class="card">
-      <h2>Todos los Movimientos del Mes</h2>
-      <ul id="tx-list" class="tx-list"></ul>
+      <div class="sub-panel">
+        <h3>Todos los Movimientos del Mes</h3>
+        <ul id="tx-list" class="tx-list"></ul>
+      </div>
     </section>
   </main>
 
