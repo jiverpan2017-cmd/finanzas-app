@@ -14,7 +14,7 @@
   <header class="app-header">
     <div>
       <h1>Mis Finanzas</h1>
-      <small id="sync-status">Listo</small>
+      <small id="sync-status">Conectando...</small>
     </div>
     <div class="header-actions">
       <button id="btn-pdf" title="Exportar informe PDF">PDF</button>
@@ -43,16 +43,16 @@
         <span>Gastos + Cuotas</span>
         <strong id="kpi-gastos">$0</strong>
       </article>
-      <article class="kpi-card savings">
-        <span>Ahorros</span>
-        <strong id="kpi-ahorros">$0</strong>
+      <article class="kpi-card debt">
+        <span>Deudas Activas</span>
+        <strong id="kpi-deudas">$0</strong>
       </article>
     </section>
 
     <!-- Formulario dinámico -->
     <section class="card form-section" data-html2canvas-ignore="true">
       <div class="form-header">
-        <h2>Nuevo Movimiento</h2>
+        <h2>Nuevo Movimiento / Deuda</h2>
         <button type="button" id="btn-quick-salary" class="btn-chip">+ Salario rápido</button>
       </div>
 
@@ -63,10 +63,10 @@
             <select id="tipo" required>
               <option value="Gasto">Gasto</option>
               <option value="Ingreso">Ingreso / Salario</option>
+              <option value="Tarjeta de Crédito">Tarjeta de Crédito (Deuda/Compra)</option>
+              <option value="Crédito">Crédito / Préstamo</option>
               <option value="Transferencia">Transferencia</option>
               <option value="Ahorro">Ahorro</option>
-              <option value="Préstamo">Préstamo</option>
-              <option value="Crédito">Crédito</option>
               <option value="Suscripción">Suscripción</option>
             </select>
           </div>
@@ -94,13 +94,16 @@
 
         <div class="form-row">
           <div>
-            <label for="cuenta" id="label-cuenta">Cuenta</label>
-            <select id="cuenta" required>
-              <option value="Nequi">Nequi</option>
-              <option value="Bancolombia">Bancolombia</option>
-              <option value="Nu Colombia">Nu Colombia</option>
-              <option value="Efectivo">Efectivo</option>
-            </select>
+            <label for="cuenta" id="label-cuenta">Cuenta / Tarjeta</label>
+            <input type="text" id="cuenta" list="lista-cuentas" placeholder="Ej: Nequi, Bancolombia, Visa Nu" required />
+            <datalist id="lista-cuentas">
+              <option value="Nequi"></option>
+              <option value="Bancolombia"></option>
+              <option value="Nu Colombia"></option>
+              <option value="Efectivo"></option>
+              <option value="Tarjeta Crédito Bancolombia"></option>
+              <option value="Tarjeta Crédito Nu"></option>
+            </datalist>
           </div>
 
           <div id="grupo-destino" class="hidden">
@@ -127,13 +130,31 @@
           </div>
           <div>
             <label for="estado">Estado / Cuotas</label>
-            <input type="text" id="estado" placeholder="Ej: Cuota 1/12, Mensual, Pagado" />
+            <input type="text" id="estado" placeholder="Ej: Pendiente, Cuota 1/12, Mensual" />
           </div>
         </div>
 
-        <input type="text" id="descripcion" placeholder="Descripción (ej. Quincena, Netflix, Préstamo a Juan)" />
-        <button type="submit" id="btn-submit">Guardar en la nube</button>
+        <input type="text" id="descripcion" placeholder="Descripción (ej. Quincena, Compra tarjeta, Préstamo)" />
+        <button type="submit" id="btn-submit">Guardar y actualizar</button>
       </form>
+    </section>
+
+    <!-- Tarjetas de Crédito con Porcentaje de Pago (0% a 100%) -->
+    <section class="card">
+      <div class="table-header">
+        <h2>Tarjetas de Crédito y Porcentaje de Pago</h2>
+        <span class="badge-info">0% – 100%</span>
+      </div>
+      <div id="credit-cards-container" class="credit-cards-grid"></div>
+    </section>
+
+    <!-- Panel de Deudas Activas -->
+    <section class="card">
+      <div class="table-header">
+        <h2>Deudas, Créditos y Préstamos</h2>
+        <span id="deudas-total" class="badge-expense">$0</span>
+      </div>
+      <ul id="debts-list" class="tx-list"></ul>
     </section>
 
     <!-- Tabla de Gastos del Mes -->
