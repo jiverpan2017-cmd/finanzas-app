@@ -29,22 +29,33 @@
       <input type="month" id="filtro-mes" />
     </section>
 
-    <!-- Tarjetas KPI -->
+    <!-- Dos íconos/tarjetas en paralelo: Total Ingresos y Total Gastos -->
+    <section class="parallel-totals">
+      <article class="parallel-card income-card">
+        <div class="parallel-icon" aria-hidden="true">↑</div>
+        <div class="parallel-info">
+          <span>Total Ingresos</span>
+          <strong id="icon-total-ingresos">$0</strong>
+        </div>
+      </article>
+
+      <article class="parallel-card expense-card">
+        <div class="parallel-icon" aria-hidden="true">↓</div>
+        <div class="parallel-info">
+          <span>Total Gastos</span>
+          <strong id="icon-total-gastos">$0</strong>
+        </div>
+      </article>
+    </section>
+
+    <!-- Tarjetas KPI secundarias -->
     <section class="kpi-grid">
       <article class="kpi-card balance">
         <span>Balance Disponible</span>
         <strong id="kpi-balance">$0</strong>
       </article>
-      <article class="kpi-card income">
-        <span>Ingresos / Salario</span>
-        <strong id="kpi-ingresos">$0</strong>
-      </article>
-      <article class="kpi-card expense">
-        <span>Gastos + Cuotas</span>
-        <strong id="kpi-gastos">$0</strong>
-      </article>
       <article class="kpi-card debt">
-        <span>Deudas Activas</span>
+        <span>Deudas Pendientes</span>
         <strong id="kpi-deudas">$0</strong>
       </article>
     </section>
@@ -64,7 +75,7 @@
               <option value="Gasto">Gasto</option>
               <option value="Ingreso">Ingreso / Salario</option>
               <option value="Tarjeta de Crédito">Tarjeta de Crédito (Deuda/Compra)</option>
-              <option value="Crédito">Crédito / Préstamo</option>
+              <option value="Crédito">Crédito / Préstamo (Deuda)</option>
               <option value="Transferencia">Transferencia</option>
               <option value="Ahorro">Ahorro</option>
               <option value="Suscripción">Suscripción</option>
@@ -94,8 +105,8 @@
 
         <div class="form-row">
           <div>
-            <label for="cuenta" id="label-cuenta">Cuenta / Tarjeta</label>
-            <input type="text" id="cuenta" list="lista-cuentas" placeholder="Ej: Nequi, Bancolombia, Visa Nu" required />
+            <label for="cuenta" id="label-cuenta">Cuenta / Tarjeta / Acreedor</label>
+            <input type="text" id="cuenta" list="lista-cuentas" placeholder="Ej: Nequi, Bancolombia, Crédito Moto" required />
             <datalist id="lista-cuentas">
               <option value="Nequi"></option>
               <option value="Bancolombia"></option>
@@ -103,6 +114,7 @@
               <option value="Efectivo"></option>
               <option value="Tarjeta Crédito Bancolombia"></option>
               <option value="Tarjeta Crédito Nu"></option>
+              <option value="Crédito Libre Inversión"></option>
             </datalist>
           </div>
 
@@ -134,7 +146,7 @@
           </div>
         </div>
 
-        <input type="text" id="descripcion" placeholder="Descripción (ej. Quincena, Compra tarjeta, Préstamo)" />
+        <input type="text" id="descripcion" placeholder="Descripción (ej. Quincena, Crédito celular, Préstamo)" />
         <button type="submit" id="btn-submit">Guardar y actualizar</button>
       </form>
     </section>
@@ -148,13 +160,48 @@
       <div id="credit-cards-container" class="credit-cards-grid"></div>
     </section>
 
-    <!-- Panel de Deudas Activas -->
+    <!-- Deudas con Ícono y Apartado Abonar Deudas -->
     <section class="card">
       <div class="table-header">
-        <h2>Deudas, Créditos y Préstamos</h2>
+        <h2>Deudas Registradas</h2>
         <span id="deudas-total" class="badge-expense">$0</span>
       </div>
-      <ul id="debts-list" class="tx-list"></ul>
+
+      <!-- Tarjetas visuales con ícono para cada deuda -->
+      <div id="debt-icons-grid" class="debt-cards-grid"></div>
+
+      <!-- Apartado: Abonar deudas -->
+      <div class="abono-box" data-html2canvas-ignore="true">
+        <h3>Abonar deudas</h3>
+        <form id="abono-deuda-form" class="abono-form">
+          <div class="form-row">
+            <div>
+              <label for="deuda-select">Seleccionar deuda</label>
+              <select id="deuda-select" required>
+                <option value="">No hay deudas pendientes</option>
+              </select>
+            </div>
+            <div>
+              <label for="abono-monto">Monto a abonar (COP)</label>
+              <input type="number" id="abono-monto" placeholder="Ej: 50000" min="1" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div>
+              <label for="abono-cuenta">Pagar desde cuenta</label>
+              <select id="abono-cuenta">
+                <option value="Nequi">Nequi</option>
+                <option value="Bancolombia">Bancolombia</option>
+                <option value="Nu Colombia">Nu Colombia</option>
+                <option value="Efectivo">Efectivo</option>
+              </select>
+            </div>
+            <div class="abono-btn-wrap">
+              <button type="submit" id="btn-abonar-deuda" class="btn-abono">Abonar y restar deuda</button>
+            </div>
+          </div>
+        </form>
+      </div>
     </section>
 
     <!-- Tabla de Gastos del Mes -->
