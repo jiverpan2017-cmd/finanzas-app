@@ -1,9 +1,12 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbzVlw4FtoxEGapnqyFjGoKvBPx6fVuuMIwHTI9gTu6zm1R0ym1QjDQE45l8LYFy-HBY/exec';
-const STORAGE_KEY = 'finanzas_pro_movimientos_v2';
+const STORAGE_KEY = 'finanzas_corp_movimientos_v3';
 
 let todosLosMovimientos = [];
 let porcentajesTarjeta = {};
 let chartInstance = null;
+
+// Tipos que generan ícono de deuda y aparecen en la sección de deudas
+const TIPOS_DEUDA = ['Crédito', 'Tarjeta de Crédito', 'Préstamo', 'Suscripción'];
 
 const formatCOP = (num) =>
   new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(num || 0);
@@ -27,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('filtro-mes').addEventListener('change', filtrarYRenderizar);
   document.getElementById('tx-form').addEventListener('submit', registrarMovimiento);
   document.getElementById('abono-deuda-form').addEventListener('submit', procesarAbonoDeuda);
+  document.getElementById('eliminar-deuda-form').addEventListener('submit', procesarEliminarDeuda);
   document.getElementById('tipo').addEventListener('change', ajustarFormularioPorTipo);
   document.getElementById('btn-quick-salary').addEventListener('click', prepararSalarioRapido);
   document.getElementById('btn-pdf').addEventListener('click', generarInformePDF);
@@ -46,17 +50,19 @@ function ajustarFormularioPorTipo() {
   } else {
     grupoDestino.classList.add('hidden');
     document.getElementById('cuentaDestino').value = '';
-    labelCuenta.textContent = tipo === 'Tarjeta de Crédito'
-      ? 'Nombre de Tarjeta'
-      : (tipo === 'Crédito' ? 'Nombre de Deuda / Acreedor' : 'Cuenta');
+    labelCuenta.textContent = TIPOS_DEUDA.includes(tipo)
+      ? `Nombre / Referencia (${tipo})`
+      : 'Cuenta';
   }
 
   if (tipo === 'Tarjeta de Crédito' && !cuentaInput.value.toLowerCase().includes('tarjeta')) {
     cuentaInput.placeholder = 'Ej: Tarjeta Crédito Nu / Visa';
-  } else if (tipo === 'Crédito') {
-    cuentaInput.placeholder = 'Ej: Crédito Moto, Préstamo Familiar';
+  } else if (tipo === 'Crédito' || tipo === 'Préstamo') {
+    cuentaInput.placeholder = 'Ej: Crédito Moto, Préstamo Personal';
+  } else if (tipo === 'Suscripción') {
+    categoria.value = 'Suscripciones Digitales';
+    cuentaInput.placeholder = 'Ej: Plan Anual / Suscripción';
   }
-  if (tipo === 'Suscripción') categoria.value = 'Suscripciones Digitales';
   if (tipo === 'Crédito') categoria.value = 'Pago de Crédito/Deuda';
   if (tipo === 'Ahorro') categoria.value = 'Ahorro/Inversión';
 }
@@ -156,12 +162,12 @@ async function registrarMovimiento(e) {
 
 function calcularDeudasYFacturas(todos) {
   const saldosTarjetas = {};
-  const deudasPorNombre = {};
+  const deudasPorClave = {};
 
   todos.forEach(m => {
     const monto = Number(m.Monto) || 0;
     const tipo = m.Tipo;
-    const nombre = (m.Cuenta || 'Deuda sin nombre').trim();
+    const nombre = (m.Cuenta || 'Sin nombre').trim();
     const estado = String(m['Estado / Cuotas'] || '').toLowerCase();
     const desc = m.Descripción || '';
 
@@ -171,57 +177,64 @@ function calcularDeudasYFacturas(todos) {
       } else {
         saldosTarjetas[nombre] = (saldosTarjetas[nombre] || 0) + monto;
       }
-    } else if (tipo === 'Crédito') {
-      // Si es un abono a una deuda existente (ej. categoría Pago de Crédito/Deuda o estado contiene abono/pago)
-      const esAbono =
-        m.Categoría === 'Pago de Crédito/Deuda' &&
-        (estado.includes('abono') || estado.includes('pago') || Boolean(deudasPorNombre[nombre]));
+    }
 
-      if (esAbono && deudasPorNombre[nombre]) {
-        deudasPorNombre[nombre].saldo = Math.max(0, deudasPorNombre[nombre].saldo - monto);
-      } else if (estado.includes('abono')) {
-        deudasPorNombre[nombre] = deudasPorNombre[nombre] || { nombre, saldo: 0, descripcion: desc };
-        deudasPorNombre[nombre].saldo = Math.max(0, deudasPorNombre[nombre].saldo - monto);
-      } else {
-        if (!deudasPorNombre[nombre]) {
-          deudasPorNombre[nombre] = { nombre, saldo: 0, descripcion: desc };
+    // Generar ícono/registro de deuda para todas las variables de deuda configuradas
+    if (TIPOS_DEUDA.includes(tipo) && tipo !== 'Tarjeta de Crédito') {
+      const clave = `${tipo}::${nombre}`;
+      const esAbono =
+        estado.includes('abono') ||
+        (m.Categoría === 'Pago de Crédito/Deuda' && Boolean(deudasPorClave[clave]));
+
+      if (esAbono && deudasPorClave[clave]) {
+        deudasPorClave[clave].saldo = Math.max(0, deudasPorClave[clave].saldo - monto);
+      } else if (!esAbono) {
+        if (!deudasPorClave[clave]) {
+          deudasPorClave[clave] = {
+            clave,
+            tipo,
+            nombre,
+            saldo: 0,
+            descripcion: desc || estado || tipo
+          };
         }
-        deudasPorNombre[nombre].saldo += monto;
-        if (desc) deudasPorNombre[nombre].descripcion = desc;
+        deudasPorClave[clave].saldo += monto;
+        if (desc) deudasPorClave[clave].descripcion = desc;
       }
     }
   });
 
-  const deudasActivas = Object.values(deudasPorNombre).filter(d => d.saldo > 0);
+  const deudasActivas = Object.values(deudasPorClave).filter(d => d.saldo > 0);
   return { saldosTarjetas, deudasActivas };
 }
 
 async function procesarAbonoDeuda(e) {
   e.preventDefault();
   const selectDeuda = document.getElementById('deuda-select');
-  const nombreDeuda = selectDeuda.value;
+  const clave = selectDeuda.value;
   const montoAbono = Number(document.getElementById('abono-monto').value) || 0;
   const cuentaOrigen = document.getElementById('abono-cuenta').value;
 
-  if (!nombreDeuda || montoAbono <= 0) {
+  if (!clave || montoAbono <= 0) {
     alert('Selecciona una deuda válida y un monto mayor a 0.');
     return;
   }
 
+  const [tipoDeuda, nombreDeuda] = clave.split('::');
   const hoyStr = new Date().toISOString().slice(0, 10);
+
   const abonoMov = {
     ID: 'LOCAL-' + Date.now().toString().slice(-4),
     Fecha: hoyStr,
-    Tipo: 'Crédito',
+    Tipo: tipoDeuda,
     Categoría: 'Pago de Crédito/Deuda',
     Cuenta: nombreDeuda,
     'Cuenta Destino': '',
     Monto: montoAbono,
     'Estado / Cuotas': `Abono desde ${cuentaOrigen}`,
-    Descripción: `Abono a deuda ${nombreDeuda} (${cuentaOrigen})`
+    Descripción: `Abono a ${nombreDeuda} (${cuentaOrigen})`
   };
 
-  // Resta y actualiza de forma inmediata en pantalla
   todosLosMovimientos.push(abonoMov);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
   filtrarYRenderizar();
@@ -238,6 +251,37 @@ async function procesarAbonoDeuda(e) {
     monto: abonoMov.Monto,
     estado: abonoMov['Estado / Cuotas'],
     descripcion: abonoMov.Descripción
+  });
+}
+
+async function procesarEliminarDeuda(e) {
+  e.preventDefault();
+  const selectEliminar = document.getElementById('eliminar-deuda-select');
+  const clave = selectEliminar.value;
+
+  if (!clave) {
+    alert('No hay ninguna deuda seleccionada para eliminar.');
+    return;
+  }
+
+  const [tipoDeuda, nombreDeuda] = clave.split('::');
+
+  // Elimina de inmediato de la vista y del almacenamiento local los registros de esa deuda
+  todosLosMovimientos = todosLosMovimientos.filter(m => {
+    const mismoTipo = m.Tipo === tipoDeuda;
+    const mismoNombre = String(m.Cuenta || '').trim() === nombreDeuda;
+    return !(mismoTipo && mismoNombre);
+  });
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
+  filtrarYRenderizar();
+  document.getElementById('sync-status').textContent = `Deuda "${nombreDeuda}" eliminada`;
+
+  // Notifica al backend por si el script maneja eliminación por acción
+  await enviarPayloadANube({
+    action: 'delete_debt',
+    tipo: tipoDeuda,
+    cuenta: nombreDeuda
   });
 }
 
@@ -263,7 +307,7 @@ function actualizarUI(movimientosMes, todos) {
       ingresos += monto;
     } else if (tipo === 'Ahorro') {
       ahorrosMes += monto;
-    } else if (['Gasto', 'Suscripción', 'Tarjeta de Crédito', 'Crédito'].includes(tipo)) {
+    } else if (['Gasto', 'Suscripción', 'Tarjeta de Crédito', 'Crédito', 'Préstamo'].includes(tipo)) {
       gastosMes += monto;
       const cat = m.Categoría || tipo;
       gastosPorCategoria[cat] = (gastosPorCategoria[cat] || 0) + monto;
@@ -276,7 +320,7 @@ function actualizarUI(movimientosMes, todos) {
   const totalDeudas = deudasActivas.reduce((a, b) => a + b.saldo, 0);
   const deudasGenerales = totalDeudas + totalTarjetas;
 
-  // Dos íconos/tarjetas en paralelo: Ingresos y Gastos
+  // Dos íconos/tarjetas en paralelo: Total Ingresos y Total Gastos
   document.getElementById('icon-total-ingresos').textContent = formatCOP(ingresos);
   document.getElementById('icon-total-gastos').textContent = formatCOP(gastosMes);
 
@@ -287,7 +331,7 @@ function actualizarUI(movimientosMes, todos) {
   document.getElementById('deudas-total').textContent = formatCOP(totalDeudas);
 
   renderTarjetasCredito(saldosTarjetas);
-  renderDeudasConIconoYSelector(deudasActivas);
+  renderDeudasConIconoYSelectores(deudasActivas);
   renderTablaGastos(listaGastosMes);
   renderListaGeneral(movimientosMes);
   renderGrafico(gastosPorCategoria);
@@ -351,41 +395,54 @@ function renderTarjetasCredito(saldosTarjetas) {
   });
 }
 
-function renderDeudasConIconoYSelector(deudasActivas) {
+function renderDeudasConIconoYSelectores(deudasActivas) {
   const grid = document.getElementById('debt-icons-grid');
-  const select = document.getElementById('deuda-select');
-  const valorPrevio = select.value;
+  const selectAbono = document.getElementById('deuda-select');
+  const selectEliminar = document.getElementById('eliminar-deuda-select');
+
+  const prevAbono = selectAbono.value;
+  const prevEliminar = selectEliminar.value;
 
   grid.innerHTML = '';
-  select.innerHTML = '';
+  selectAbono.innerHTML = '';
+  selectEliminar.innerHTML = '';
 
   if (deudasActivas.length === 0) {
-    grid.innerHTML = '<p><small>No hay deudas activas registradas. Usa el tipo <strong>Crédito / Préstamo (Deuda)</strong> arriba para agregar una.</small></p>';
-    select.innerHTML = '<option value="">No hay deudas pendientes</option>';
+    grid.innerHTML = '<p><small>No hay deudas activas registradas. Registra un <strong>Crédito</strong>, <strong>Préstamo</strong> o <strong>Suscripción</strong> arriba para ver su ícono de deuda.</small></p>';
+    selectAbono.innerHTML = '<option value="">No hay deudas pendientes</option>';
+    selectEliminar.innerHTML = '<option value="">No hay deudas para eliminar</option>';
     return;
   }
 
-  deudasActivas.forEach((deuda, idx) => {
+  deudasActivas.forEach((deuda) => {
     const card = document.createElement('div');
     card.className = 'debt-visual-card';
     card.innerHTML = `
-      <div class="debt-icon-badge" aria-hidden="true">₹${idx + 1}</div>
+      <div class="debt-icon-badge" aria-hidden="true">⚖</div>
       <div class="debt-meta">
-        <strong>${deuda.nombre}</strong>
+        <strong>[${deuda.tipo}] ${deuda.nombre}</strong>
         <span>${formatCOP(deuda.saldo)}</span>
-        <small>${deuda.descripcion || 'Deuda activa'}</small>
+        <small>${deuda.descripcion}</small>
       </div>
-    `.replace('₹' + (idx + 1), '⚖');
+    `;
     grid.appendChild(card);
 
-    const opt = document.createElement('option');
-    opt.value = deuda.nombre;
-    opt.textContent = `${deuda.nombre} — Saldo: ${formatCOP(deuda.saldo)}`;
-    select.appendChild(opt);
+    const optA = document.createElement('option');
+    optA.value = deuda.clave;
+    optA.textContent = `[${deuda.tipo}] ${deuda.nombre} — ${formatCOP(deuda.saldo)}`;
+    selectAbono.appendChild(optA);
+
+    const optE = document.createElement('option');
+    optE.value = deuda.clave;
+    optE.textContent = `[${deuda.tipo}] ${deuda.nombre} — ${formatCOP(deuda.saldo)}`;
+    selectEliminar.appendChild(optE);
   });
 
-  if (valorPrevio && Array.from(select.options).some(o => o.value === valorPrevio)) {
-    select.value = valorPrevio;
+  if (prevAbono && Array.from(selectAbono.options).some(o => o.value === prevAbono)) {
+    selectAbono.value = prevAbono;
+  }
+  if (prevEliminar && Array.from(selectEliminar.options).some(o => o.value === prevEliminar)) {
+    selectEliminar.value = prevEliminar;
   }
 }
 
@@ -484,7 +541,7 @@ function renderGrafico(categorias) {
       labels: Object.keys(categorias),
       datasets: [{
         data: Object.values(categorias),
-        backgroundColor: ['#1b6b51', '#dc2626', '#0284c7', '#f59e0b', '#7c3aed', '#64748b', '#0d9488']
+        backgroundColor: ['#0f2942', '#b91c1c', '#0369a1', '#1b6b51', '#6d28d9', '#d97706', '#475569']
       }]
     },
     options: {
