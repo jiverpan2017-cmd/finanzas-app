@@ -5,7 +5,18 @@ let todosLosMovimientos = [];
 let porcentajesTarjeta = {};
 let chartInstance = null;
 
-// Tipos que generan ícono de deuda y aparecen en la sección de deudas
+// Ícono asignado a cada variable de "Tipo de movimiento"
+const ICONOS_TIPO = {
+  'Gasto': '↓',
+  'Ingreso': '↑',
+  'Tarjeta de Crédito': '💳',
+  'Crédito': '🏦',
+  'Préstamo': '🤝',
+  'Suscripción': '🔁',
+  'Transferencia': '⇄',
+  'Ahorro': '🏛'
+};
+
 const TIPOS_DEUDA = ['Crédito', 'Tarjeta de Crédito', 'Préstamo', 'Suscripción'];
 
 const formatCOP = (num) =>
@@ -179,7 +190,6 @@ function calcularDeudasYFacturas(todos) {
       }
     }
 
-    // Generar ícono/registro de deuda para todas las variables de deuda configuradas
     if (TIPOS_DEUDA.includes(tipo) && tipo !== 'Tarjeta de Crédito') {
       const clave = `${tipo}::${nombre}`;
       const esAbono =
@@ -266,7 +276,6 @@ async function procesarEliminarDeuda(e) {
 
   const [tipoDeuda, nombreDeuda] = clave.split('::');
 
-  // Elimina de inmediato de la vista y del almacenamiento local los registros de esa deuda
   todosLosMovimientos = todosLosMovimientos.filter(m => {
     const mismoTipo = m.Tipo === tipoDeuda;
     const mismoNombre = String(m.Cuenta || '').trim() === nombreDeuda;
@@ -277,7 +286,6 @@ async function procesarEliminarDeuda(e) {
   filtrarYRenderizar();
   document.getElementById('sync-status').textContent = `Deuda "${nombreDeuda}" eliminada`;
 
-  // Notifica al backend por si el script maneja eliminación por acción
   await enviarPayloadANube({
     action: 'delete_debt',
     tipo: tipoDeuda,
@@ -320,21 +328,51 @@ function actualizarUI(movimientosMes, todos) {
   const totalDeudas = deudasActivas.reduce((a, b) => a + b.saldo, 0);
   const deudasGenerales = totalDeudas + totalTarjetas;
 
-  // Dos íconos/tarjetas en paralelo: Total Ingresos y Total Gastos
   document.getElementById('icon-total-ingresos').textContent = formatCOP(ingresos);
   document.getElementById('icon-total-gastos').textContent = formatCOP(gastosMes);
-
-  // KPI secundarios
   document.getElementById('kpi-deudas').textContent = formatCOP(deudasGenerales);
   document.getElementById('kpi-balance').textContent = formatCOP(ingresos - gastosMes - ahorrosMes);
   document.getElementById('tabla-total').textContent = formatCOP(gastosMes);
   document.getElementById('deudas-total').textContent = formatCOP(totalDeudas);
 
+  renderTableroTipos(movimientosMes);
   renderTarjetasCredito(saldosTarjetas);
   renderDeudasConIconoYSelectores(deudasActivas);
   renderTablaGastos(listaGastosMes);
   renderListaGeneral(movimientosMes);
   renderGrafico(gastosPorCategoria);
+}
+
+function renderTableroTipos(movimientosMes) {
+  const board = document.getElementById('type-icons-board');
+  if (!board) return;
+
+  const totalesPorTipo = {};
+  Object.keys(ICONOS_TIPO).forEach(t => {
+    totalesPorTipo[t] = 0;
+  });
+
+  movimientosMes.forEach(m => {
+    const tipo = m.Tipo;
+    const monto = Number(m.Monto) || 0;
+    if (Object.prototype.hasOwnProperty.call(totalesPorTipo, tipo)) {
+      totalesPorTipo[tipo] += monto;
+    }
+  });
+
+  board.innerHTML = '';
+  Object.entries(ICONOS_TIPO).forEach(([tipo, icono]) => {
+    const card = document.createElement('div');
+    card.className = 'type-icon-card';
+    card.innerHTML = `
+      <div class="type-badge-symbol" aria-hidden="true">${icono}</div>
+      <div class="type-icon-meta">
+        <span>${tipo}</span>
+        <strong>${formatCOP(totalesPorTipo[tipo])}</strong>
+      </div>
+    `;
+    board.appendChild(card);
+  });
 }
 
 function renderTarjetasCredito(saldosTarjetas) {
@@ -415,10 +453,11 @@ function renderDeudasConIconoYSelectores(deudasActivas) {
   }
 
   deudasActivas.forEach((deuda) => {
+    const icono = ICONOS_TIPO[deuda.tipo] || '⚖';
     const card = document.createElement('div');
     card.className = 'debt-visual-card';
     card.innerHTML = `
-      <div class="debt-icon-badge" aria-hidden="true">⚖</div>
+      <div class="debt-icon-badge" aria-hidden="true">${icono}</div>
       <div class="debt-meta">
         <strong>[${deuda.tipo}] ${deuda.nombre}</strong>
         <span>${formatCOP(deuda.saldo)}</span>
@@ -429,12 +468,12 @@ function renderDeudasConIconoYSelectores(deudasActivas) {
 
     const optA = document.createElement('option');
     optA.value = deuda.clave;
-    optA.textContent = `[${deuda.tipo}] ${deuda.nombre} — ${formatCOP(deuda.saldo)}`;
+    optA.textContent = `${icono} [${deuda.tipo}] ${deuda.nombre} — ${formatCOP(deuda.saldo)}`;
     selectAbono.appendChild(optA);
 
     const optE = document.createElement('option');
     optE.value = deuda.clave;
-    optE.textContent = `[${deuda.tipo}] ${deuda.nombre} — ${formatCOP(deuda.saldo)}`;
+    optE.textContent = `${icono} [${deuda.tipo}] ${deuda.nombre} — ${formatCOP(deuda.saldo)}`;
     selectEliminar.appendChild(optE);
   });
 
@@ -491,10 +530,11 @@ function renderTablaGastos(gastos) {
   }
 
   [...gastos].reverse().forEach(g => {
+    const icono = ICONOS_TIPO[g.Tipo] || '•';
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>${g.Fecha}</td>
-      <td><strong>${g.Tipo}</strong> · ${g.Categoría}${g.Descripción ? '<br><small>' + g.Descripción + '</small>' : ''}</td>
+      <td>${icono} <strong>${g.Tipo}</strong> · ${g.Categoría}${g.Descripción ? '<br><small>' + g.Descripción + '</small>' : ''}</td>
       <td>${g.Cuenta}</td>
       <td>${g['Estado / Cuotas'] || '-'}</td>
       <td><strong>${formatCOP(g.Monto)}</strong></td>
@@ -513,6 +553,7 @@ function renderListaGeneral(movimientos) {
   }
 
   [...movimientos].reverse().forEach(m => {
+    const icono = ICONOS_TIPO[m.Tipo] || '•';
     const li = document.createElement('li');
     li.className = 'tx-item';
     const signo = m.Tipo === 'Ingreso' ? '+' : (m.Tipo === 'Transferencia' ? '⇄ ' : '-');
@@ -522,7 +563,7 @@ function renderListaGeneral(movimientos) {
 
     li.innerHTML = `
       <div class="tx-info">
-        <strong>[${m.Tipo}] ${m.Categoría} ${m.Descripción ? '· ' + m.Descripción : ''}</strong>
+        <strong>${icono} [${m.Tipo}] ${m.Categoría} ${m.Descripción ? '· ' + m.Descripción : ''}</strong>
         <small>${m.Fecha} · ${rutaCuenta} ${m['Estado / Cuotas'] ? '· ' + m['Estado / Cuotas'] : ''}</small>
       </div>
       <span class="tx-amount ${m.Tipo}">${signo}${formatCOP(m.Monto)}</span>
