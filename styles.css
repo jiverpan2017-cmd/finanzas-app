@@ -70,14 +70,81 @@ body {
 
 .filter-bar input { max-width: 190px; }
 
-.kpi-grid {
+/* Dos íconos/tarjetas en paralelo: Ingresos y Gastos */
+.parallel-totals {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
 }
 
-@media (min-width: 640px) {
-  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+.parallel-card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  border-left: 5px solid transparent;
+}
+
+.parallel-card.income-card {
+  border-left-color: var(--income);
+}
+
+.parallel-card.expense-card {
+  border-left-color: var(--expense);
+}
+
+.parallel-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.income-card .parallel-icon {
+  background: #dcfce7;
+  color: var(--income);
+}
+
+.expense-card .parallel-icon {
+  background: #fee2e2;
+  color: var(--expense);
+}
+
+.parallel-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.parallel-info span {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.parallel-info strong {
+  font-size: 1.15rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.income-card .parallel-info strong { color: var(--income); }
+.expense-card .parallel-info strong { color: var(--expense); }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
 }
 
 .kpi-card {
@@ -93,8 +160,6 @@ body {
 .kpi-card span { font-size: 0.78rem; color: var(--muted); }
 .kpi-card strong { font-size: 1.05rem; }
 .kpi-card.balance strong { color: var(--primary); }
-.kpi-card.income strong { color: var(--income); }
-.kpi-card.expense strong { color: var(--expense); }
 .kpi-card.debt strong { color: #b91c1c; }
 
 .card {
@@ -105,6 +170,7 @@ body {
 }
 
 .card h2 { font-size: 1rem; margin-bottom: 0.75rem; }
+.card h3 { font-size: 0.95rem; margin-bottom: 0.65rem; color: var(--primary); }
 
 .form-header, .table-header {
   display: flex;
@@ -206,7 +272,7 @@ button[type="submit"] {
   justify-content: space-between;
   align-items: center;
   font-size: 0.8rem;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .cc-chip {
@@ -256,6 +322,82 @@ button[type="submit"] {
   font-weight: 700;
   font-size: 0.85rem;
   cursor: pointer;
+}
+
+/* Tarjetas visuales con ícono para cada deuda */
+.debt-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 600px) {
+  .debt-cards-grid { grid-template-columns: 1fr 1fr; }
+}
+
+.debt-visual-card {
+  border: 1px solid #fecaca;
+  background: #fff8f8;
+  border-radius: 12px;
+  padding: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.debt-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #b91c1c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.debt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.debt-meta strong {
+  font-size: 0.92rem;
+  color: #1e293b;
+}
+
+.debt-meta span {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--expense);
+}
+
+.debt-meta small {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.abono-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.9rem;
+}
+
+.abono-btn-wrap {
+  display: flex;
+  align-items: flex-end;
+}
+
+.btn-abono {
+  background: #0f766e !important;
+  color: #fff !important;
 }
 
 .table-responsive { overflow-x: auto; }
