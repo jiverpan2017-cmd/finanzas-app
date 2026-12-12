@@ -4,18 +4,31 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1b6b51" />
-  <title>Finanzas Personales</title>
+  <title>Finanzas Personales Pro</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
   <header class="app-header">
-    <h1>Mis Finanzas</h1>
-    <button id="btn-sync" aria-label="Sincronizar">↻</button>
+    <div>
+      <h1>Mis Finanzas</h1>
+      <small id="sync-status">Listo</small>
+    </div>
+    <div class="header-actions">
+      <button id="btn-pdf" title="Exportar informe PDF">PDF</button>
+      <button id="btn-sync" aria-label="Sincronizar">↻</button>
+    </div>
   </header>
 
-  <main class="container">
+  <main class="container" id="report-area">
+    <!-- Filtro de Mes -->
+    <section class="card filter-bar">
+      <label for="filtro-mes">Mes del informe:</label>
+      <input type="month" id="filtro-mes" />
+    </section>
+
     <!-- Tarjetas KPI -->
     <section class="kpi-grid">
       <article class="kpi-card balance">
@@ -23,11 +36,11 @@
         <strong id="kpi-balance">$0</strong>
       </article>
       <article class="kpi-card income">
-        <span>Ingresos</span>
+        <span>Ingresos / Salario</span>
         <strong id="kpi-ingresos">$0</strong>
       </article>
       <article class="kpi-card expense">
-        <span>Gastos</span>
+        <span>Gastos + Cuotas</span>
         <strong id="kpi-gastos">$0</strong>
       </article>
       <article class="kpi-card savings">
@@ -36,57 +49,126 @@
       </article>
     </section>
 
-    <!-- Formulario de registro rápido -->
-    <section class="card form-section">
-      <h2>Nuevo Movimiento</h2>
+    <!-- Formulario dinámico -->
+    <section class="card form-section" data-html2canvas-ignore="true">
+      <div class="form-header">
+        <h2>Nuevo Movimiento</h2>
+        <button type="button" id="btn-quick-salary" class="btn-chip">+ Salario rápido</button>
+      </div>
+
       <form id="tx-form">
         <div class="form-row">
-          <select id="tipo" required>
-            <option value="Gasto">Gasto</option>
-            <option value="Ingreso">Ingreso</option>
-            <option value="Ahorro">Ahorro</option>
-          </select>
-          <select id="cuenta" required>
-            <option value="Nequi">Nequi</option>
-            <option value="Bancolombia">Bancolombia</option>
-            <option value="Nu Colombia">Nu Colombia</option>
-            <option value="Efectivo">Efectivo</option>
-          </select>
+          <div>
+            <label for="tipo">Tipo de movimiento</label>
+            <select id="tipo" required>
+              <option value="Gasto">Gasto</option>
+              <option value="Ingreso">Ingreso / Salario</option>
+              <option value="Transferencia">Transferencia</option>
+              <option value="Ahorro">Ahorro</option>
+              <option value="Préstamo">Préstamo</option>
+              <option value="Crédito">Crédito</option>
+              <option value="Suscripción">Suscripción</option>
+            </select>
+          </div>
+          <div>
+            <label for="categoria">Categoría</label>
+            <select id="categoria" required>
+              <option value="Alimentación">Alimentación</option>
+              <option value="Salario">Salario</option>
+              <option value="Freelance">Freelance</option>
+              <option value="Transporte">Transporte</option>
+              <option value="Vivienda">Vivienda</option>
+              <option value="Servicios">Servicios</option>
+              <option value="Suscripciones Digitales">Suscripciones Digitales</option>
+              <option value="Pago de Crédito/Deuda">Pago de Crédito/Deuda</option>
+              <option value="Préstamo Otorgado">Préstamo Otorgado</option>
+              <option value="Transferencia Interna">Transferencia Interna</option>
+              <option value="Educación">Educación</option>
+              <option value="Salud">Salud</option>
+              <option value="Entretenimiento">Entretenimiento</option>
+              <option value="Ahorro/Inversión">Ahorro/Inversión</option>
+              <option value="Otros">Otros</option>
+            </select>
+          </div>
         </div>
 
         <div class="form-row">
-          <select id="categoria" required>
-            <option value="Alimentación">Alimentación</option>
-            <option value="Transporte">Transporte</option>
-            <option value="Vivienda">Vivienda</option>
-            <option value="Servicios">Servicios</option>
-            <option value="Educación">Educación</option>
-            <option value="Entretenimiento">Entretenimiento</option>
-            <option value="Salario">Salario</option>
-            <option value="Freelance">Freelance</option>
-            <option value="Ahorro/Inversión">Ahorro/Inversión</option>
-            <option value="Otros">Otros</option>
-          </select>
-          <input type="date" id="fecha" required />
+          <div>
+            <label for="cuenta" id="label-cuenta">Cuenta</label>
+            <select id="cuenta" required>
+              <option value="Nequi">Nequi</option>
+              <option value="Bancolombia">Bancolombia</option>
+              <option value="Nu Colombia">Nu Colombia</option>
+              <option value="Efectivo">Efectivo</option>
+            </select>
+          </div>
+
+          <div id="grupo-destino" class="hidden">
+            <label for="cuentaDestino">Cuenta Destino</label>
+            <select id="cuentaDestino">
+              <option value="">Selecciona destino...</option>
+              <option value="Bancolombia">Bancolombia</option>
+              <option value="Nequi">Nequi</option>
+              <option value="Nu Colombia">Nu Colombia</option>
+              <option value="Efectivo">Efectivo</option>
+            </select>
+          </div>
+
+          <div id="grupo-fecha">
+            <label for="fecha">Fecha</label>
+            <input type="date" id="fecha" required />
+          </div>
         </div>
 
-        <input type="number" id="monto" placeholder="Monto (COP)" min="1" required />
-        <input type="text" id="descripcion" placeholder="Descripción (opcional)" />
+        <div class="form-row">
+          <div>
+            <label for="monto">Monto (COP)</label>
+            <input type="number" id="monto" placeholder="Ej: 150000" min="1" required />
+          </div>
+          <div>
+            <label for="estado">Estado / Cuotas</label>
+            <input type="text" id="estado" placeholder="Ej: Cuota 1/12, Mensual, Pagado" />
+          </div>
+        </div>
+
+        <input type="text" id="descripcion" placeholder="Descripción (ej. Quincena, Netflix, Préstamo a Juan)" />
         <button type="submit" id="btn-submit">Guardar en la nube</button>
       </form>
     </section>
 
+    <!-- Tabla de Gastos del Mes -->
+    <section class="card">
+      <div class="table-header">
+        <h2>Tabla de Gastos del Mes</h2>
+        <span id="tabla-total" class="badge-expense">$0</span>
+      </div>
+      <div class="table-responsive">
+        <table class="expense-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo / Categoría</th>
+              <th>Cuenta</th>
+              <th>Estado</th>
+              <th>Monto</th>
+            </tr>
+          </thead>
+          <tbody id="gastos-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Gráfico dinámico -->
     <section class="card">
-      <h2>Gastos por Categoría</h2>
+      <h2>Distribución de Gastos del Mes</h2>
       <div class="chart-wrapper">
         <canvas id="expenseChart"></canvas>
       </div>
     </section>
 
-    <!-- Últimos movimientos -->
+    <!-- Historial general -->
     <section class="card">
-      <h2>Últimos Movimientos</h2>
+      <h2>Todos los Movimientos del Mes</h2>
       <ul id="tx-list" class="tx-list"></ul>
     </section>
   </main>
