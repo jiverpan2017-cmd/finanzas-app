@@ -1,5 +1,5 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbzVlw4FtoxEGapnqyFjGoKvBPx6fVuuMIwHTI9gTu6zm1R0ym1QjDQE45l8LYFy-HBY/exec';
-const STORAGE_KEY = 'finanzas_pro_movimientos_v1';
+const STORAGE_KEY = 'finanzas_pro_movimientos_v2';
 
 let todosLosMovimientos = [];
 let porcentajesTarjeta = {};
@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('fecha').valueAsDate = hoy;
   document.getElementById('filtro-mes').value = hoy.toISOString().slice(0, 7);
 
-  // Cargar respaldo local primero para respuesta inmediata
   const cacheLocal = localStorage.getItem(STORAGE_KEY);
   if (cacheLocal) {
     try {
@@ -27,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-sync').addEventListener('click', cargarDatos);
   document.getElementById('filtro-mes').addEventListener('change', filtrarYRenderizar);
   document.getElementById('tx-form').addEventListener('submit', registrarMovimiento);
+  document.getElementById('abono-deuda-form').addEventListener('submit', procesarAbonoDeuda);
   document.getElementById('tipo').addEventListener('change', ajustarFormularioPorTipo);
   document.getElementById('btn-quick-salary').addEventListener('click', prepararSalarioRapido);
   document.getElementById('btn-pdf').addEventListener('click', generarInformePDF);
@@ -46,11 +46,15 @@ function ajustarFormularioPorTipo() {
   } else {
     grupoDestino.classList.add('hidden');
     document.getElementById('cuentaDestino').value = '';
-    labelCuenta.textContent = tipo === 'Tarjeta de Crédito' ? 'Nombre de Tarjeta' : 'Cuenta';
+    labelCuenta.textContent = tipo === 'Tarjeta de Crédito'
+      ? 'Nombre de Tarjeta'
+      : (tipo === 'Crédito' ? 'Nombre de Deuda / Acreedor' : 'Cuenta');
   }
 
   if (tipo === 'Tarjeta de Crédito' && !cuentaInput.value.toLowerCase().includes('tarjeta')) {
     cuentaInput.placeholder = 'Ej: Tarjeta Crédito Nu / Visa';
+  } else if (tipo === 'Crédito') {
+    cuentaInput.placeholder = 'Ej: Crédito Moto, Préstamo Familiar';
   }
   if (tipo === 'Suscripción') categoria.value = 'Suscripciones Digitales';
   if (tipo === 'Crédito') categoria.value = 'Pago de Crédito/Deuda';
@@ -91,6 +95,17 @@ async function cargarDatos() {
   }
 }
 
+async function enviarPayloadANube(payload) {
+  try {
+    await fetch(API_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+  } catch (_) {}
+}
+
 async function registrarMovimiento(e) {
   e.preventDefault();
   const btn = document.getElementById('btn-submit');
@@ -108,22 +123,19 @@ async function registrarMovimiento(e) {
     Descripción: document.getElementById('descripcion').value.trim()
   };
 
-  // 1. Actualizar interfaz y caché al instante
   todosLosMovimientos.push(nuevoMov);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
-  filtrarYRenderizar();
 
-  // Seleccionar automáticamente el mes del movimiento registrado para que se vea ahí mismo
   if (nuevoMov.Fecha && nuevoMov.Fecha.length >= 7) {
     document.getElementById('filtro-mes').value = nuevoMov.Fecha.slice(0, 7);
-    filtrarYRenderizar();
   }
+  filtrarYRenderizar();
 
   btn.disabled = true;
   btn.textContent = 'Guardando en Sheets...';
   statusEl.textContent = 'Enviando a la nube...';
 
-  const payload = {
+  await enviarPayloadANube({
     fecha: nuevoMov.Fecha,
     tipo: nuevoMov.Tipo,
     categoria: nuevoMov.Categoría,
@@ -132,26 +144,101 @@ async function registrarMovimiento(e) {
     monto: nuevoMov.Monto,
     estado: nuevoMov['Estado / Cuotas'],
     descripcion: nuevoMov.Descripción
+  });
+
+  document.getElementById('tx-form').reset();
+  document.getElementById('fecha').valueAsDate = new Date();
+  ajustarFormularioPorTipo();
+  btn.disabled = false;
+  btn.textContent = 'Guardar y actualizar';
+  statusEl.textContent = 'Actualizado en pantalla';
+}
+
+function calcularDeudasYFacturas(todos) {
+  const saldosTarjetas = {};
+  const deudasPorNombre = {};
+
+  todos.forEach(m => {
+    const monto = Number(m.Monto) || 0;
+    const tipo = m.Tipo;
+    const nombre = (m.Cuenta || 'Deuda sin nombre').trim();
+    const estado = String(m['Estado / Cuotas'] || '').toLowerCase();
+    const desc = m.Descripción || '';
+
+    if (tipo === 'Tarjeta de Crédito') {
+      if (estado.includes('abono') || estado.includes('pago')) {
+        saldosTarjetas[nombre] = Math.max(0, (saldosTarjetas[nombre] || 0) - monto);
+      } else {
+        saldosTarjetas[nombre] = (saldosTarjetas[nombre] || 0) + monto;
+      }
+    } else if (tipo === 'Crédito') {
+      // Si es un abono a una deuda existente (ej. categoría Pago de Crédito/Deuda o estado contiene abono/pago)
+      const esAbono =
+        m.Categoría === 'Pago de Crédito/Deuda' &&
+        (estado.includes('abono') || estado.includes('pago') || Boolean(deudasPorNombre[nombre]));
+
+      if (esAbono && deudasPorNombre[nombre]) {
+        deudasPorNombre[nombre].saldo = Math.max(0, deudasPorNombre[nombre].saldo - monto);
+      } else if (estado.includes('abono')) {
+        deudasPorNombre[nombre] = deudasPorNombre[nombre] || { nombre, saldo: 0, descripcion: desc };
+        deudasPorNombre[nombre].saldo = Math.max(0, deudasPorNombre[nombre].saldo - monto);
+      } else {
+        if (!deudasPorNombre[nombre]) {
+          deudasPorNombre[nombre] = { nombre, saldo: 0, descripcion: desc };
+        }
+        deudasPorNombre[nombre].saldo += monto;
+        if (desc) deudasPorNombre[nombre].descripcion = desc;
+      }
+    }
+  });
+
+  const deudasActivas = Object.values(deudasPorNombre).filter(d => d.saldo > 0);
+  return { saldosTarjetas, deudasActivas };
+}
+
+async function procesarAbonoDeuda(e) {
+  e.preventDefault();
+  const selectDeuda = document.getElementById('deuda-select');
+  const nombreDeuda = selectDeuda.value;
+  const montoAbono = Number(document.getElementById('abono-monto').value) || 0;
+  const cuentaOrigen = document.getElementById('abono-cuenta').value;
+
+  if (!nombreDeuda || montoAbono <= 0) {
+    alert('Selecciona una deuda válida y un monto mayor a 0.');
+    return;
+  }
+
+  const hoyStr = new Date().toISOString().slice(0, 10);
+  const abonoMov = {
+    ID: 'LOCAL-' + Date.now().toString().slice(-4),
+    Fecha: hoyStr,
+    Tipo: 'Crédito',
+    Categoría: 'Pago de Crédito/Deuda',
+    Cuenta: nombreDeuda,
+    'Cuenta Destino': '',
+    Monto: montoAbono,
+    'Estado / Cuotas': `Abono desde ${cuentaOrigen}`,
+    Descripción: `Abono a deuda ${nombreDeuda} (${cuentaOrigen})`
   };
 
-  try {
-    await fetch(API_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload)
-    });
-    statusEl.textContent = 'Guardado (verificando hoja...)';
-    setTimeout(cargarDatos, 2000);
-  } catch (err) {
-    statusEl.textContent = 'Guardado local (error de red)';
-  } finally {
-    document.getElementById('tx-form').reset();
-    document.getElementById('fecha').valueAsDate = new Date();
-    ajustarFormularioPorTipo();
-    btn.disabled = false;
-    btn.textContent = 'Guardar y actualizar';
-  }
+  // Resta y actualiza de forma inmediata en pantalla
+  todosLosMovimientos.push(abonoMov);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
+  filtrarYRenderizar();
+
+  document.getElementById('abono-monto').value = '';
+  document.getElementById('sync-status').textContent = 'Abono aplicado';
+
+  await enviarPayloadANube({
+    fecha: abonoMov.Fecha,
+    tipo: abonoMov.Tipo,
+    categoria: abonoMov.Categoría,
+    cuenta: abonoMov.Cuenta,
+    cuentaDestino: '',
+    monto: abonoMov.Monto,
+    estado: abonoMov['Estado / Cuotas'],
+    descripcion: abonoMov.Descripción
+  });
 }
 
 function filtrarYRenderizar() {
@@ -164,7 +251,7 @@ function filtrarYRenderizar() {
 }
 
 function actualizarUI(movimientosMes, todos) {
-  let ingresos = 0, salidas = 0, ahorros = 0;
+  let ingresos = 0, gastosMes = 0, ahorrosMes = 0;
   const gastosPorCategoria = {};
   const listaGastosMes = [];
 
@@ -175,52 +262,32 @@ function actualizarUI(movimientosMes, todos) {
     if (tipo === 'Ingreso') {
       ingresos += monto;
     } else if (tipo === 'Ahorro') {
-      ahorros += monto;
+      ahorrosMes += monto;
     } else if (['Gasto', 'Suscripción', 'Tarjeta de Crédito', 'Crédito'].includes(tipo)) {
-      salidas += monto;
+      gastosMes += monto;
       const cat = m.Categoría || tipo;
       gastosPorCategoria[cat] = (gastosPorCategoria[cat] || 0) + monto;
       listaGastosMes.push(m);
     }
   });
 
-  // Calcular deudas y tarjetas de crédito sobre el historial acumulado
-  const saldosTarjetas = {};
-  const deudasLista = [];
-  let totalDeudasActivas = 0;
+  const { saldosTarjetas, deudasActivas } = calcularDeudasYFacturas(todos);
+  const totalTarjetas = Object.values(saldosTarjetas).reduce((a, b) => a + b, 0);
+  const totalDeudas = deudasActivas.reduce((a, b) => a + b.saldo, 0);
+  const deudasGenerales = totalDeudas + totalTarjetas;
 
-  todos.forEach(m => {
-    const monto = Number(m.Monto) || 0;
-    const tipo = m.Tipo;
-    const cuenta = m.Cuenta || 'Tarjeta sin nombre';
-    const estado = String(m['Estado / Cuotas'] || '').toLowerCase();
+  // Dos íconos/tarjetas en paralelo: Ingresos y Gastos
+  document.getElementById('icon-total-ingresos').textContent = formatCOP(ingresos);
+  document.getElementById('icon-total-gastos').textContent = formatCOP(gastosMes);
 
-    if (tipo === 'Tarjeta de Crédito') {
-      if (estado.includes('abono') || estado.includes('pago')) {
-        saldosTarjetas[cuenta] = Math.max(0, (saldosTarjetas[cuenta] || 0) - monto);
-      } else {
-        saldosTarjetas[cuenta] = (saldosTarjetas[cuenta] || 0) + monto;
-      }
-    }
-
-    if (['Crédito', 'Tarjeta de Crédito'].includes(tipo) && !estado.includes('pagado')) {
-      deudasLista.push(m);
-      if (tipo === 'Crédito') totalDeudasActivas += monto;
-    }
-  });
-
-  const totalSaldoTarjetas = Object.values(saldosTarjetas).reduce((a, b) => a + b, 0);
-  const deudasGenerales = totalDeudasActivas + totalSaldoTarjetas;
-
-  document.getElementById('kpi-ingresos').textContent = formatCOP(ingresos);
-  document.getElementById('kpi-gastos').textContent = formatCOP(salidas);
+  // KPI secundarios
   document.getElementById('kpi-deudas').textContent = formatCOP(deudasGenerales);
-  document.getElementById('kpi-balance').textContent = formatCOP(ingresos - salidas - ahorros);
-  document.getElementById('tabla-total').textContent = formatCOP(salidas);
-  document.getElementById('deudas-total').textContent = formatCOP(deudasGenerales);
+  document.getElementById('kpi-balance').textContent = formatCOP(ingresos - gastosMes - ahorrosMes);
+  document.getElementById('tabla-total').textContent = formatCOP(gastosMes);
+  document.getElementById('deudas-total').textContent = formatCOP(totalDeudas);
 
   renderTarjetasCredito(saldosTarjetas);
-  renderDeudas(deudasLista);
+  renderDeudasConIconoYSelector(deudasActivas);
   renderTablaGastos(listaGastosMes);
   renderListaGeneral(movimientosMes);
   renderGrafico(gastosPorCategoria);
@@ -232,7 +299,7 @@ function renderTarjetasCredito(saldosTarjetas) {
 
   const tarjetas = Object.entries(saldosTarjetas).filter(([_, saldo]) => saldo > 0);
   if (tarjetas.length === 0) {
-    container.innerHTML = '<p><small>No tienes saldo pendiente en tarjetas de crédito. Selecciona el tipo <strong>Tarjeta de Crédito</strong> en Nuevo Movimiento para agregar una.</small></p>';
+    container.innerHTML = '<p><small>No tienes saldo pendiente en tarjetas de crédito. Selecciona <strong>Tarjeta de Crédito</strong> en Nuevo Movimiento para agregar una.</small></p>';
     return;
   }
 
@@ -284,6 +351,44 @@ function renderTarjetasCredito(saldosTarjetas) {
   });
 }
 
+function renderDeudasConIconoYSelector(deudasActivas) {
+  const grid = document.getElementById('debt-icons-grid');
+  const select = document.getElementById('deuda-select');
+  const valorPrevio = select.value;
+
+  grid.innerHTML = '';
+  select.innerHTML = '';
+
+  if (deudasActivas.length === 0) {
+    grid.innerHTML = '<p><small>No hay deudas activas registradas. Usa el tipo <strong>Crédito / Préstamo (Deuda)</strong> arriba para agregar una.</small></p>';
+    select.innerHTML = '<option value="">No hay deudas pendientes</option>';
+    return;
+  }
+
+  deudasActivas.forEach((deuda, idx) => {
+    const card = document.createElement('div');
+    card.className = 'debt-visual-card';
+    card.innerHTML = `
+      <div class="debt-icon-badge" aria-hidden="true">₹${idx + 1}</div>
+      <div class="debt-meta">
+        <strong>${deuda.nombre}</strong>
+        <span>${formatCOP(deuda.saldo)}</span>
+        <small>${deuda.descripcion || 'Deuda activa'}</small>
+      </div>
+    `.replace('₹' + (idx + 1), '⚖');
+    grid.appendChild(card);
+
+    const opt = document.createElement('option');
+    opt.value = deuda.nombre;
+    opt.textContent = `${deuda.nombre} — Saldo: ${formatCOP(deuda.saldo)}`;
+    select.appendChild(opt);
+  });
+
+  if (valorPrevio && Array.from(select.options).some(o => o.value === valorPrevio)) {
+    select.value = valorPrevio;
+  }
+}
+
 async function registrarAbonoTarjeta(nombreTarjeta, montoAbono, pct) {
   if (montoAbono <= 0) {
     alert('Selecciona un porcentaje mayor a 0% para abonar.');
@@ -307,46 +412,15 @@ async function registrarAbonoTarjeta(nombreTarjeta, montoAbono, pct) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
   filtrarYRenderizar();
 
-  try {
-    await fetch(API_URL, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        fecha: abonoMov.Fecha,
-        tipo: abonoMov.Tipo,
-        categoria: abonoMov.Categoría,
-        cuenta: abonoMov.Cuenta,
-        cuentaDestino: '',
-        monto: abonoMov.Monto,
-        estado: abonoMov['Estado / Cuotas'],
-        descripcion: abonoMov.Descripción
-      })
-    });
-    setTimeout(cargarDatos, 2000);
-  } catch (_) {}
-}
-
-function renderDeudas(deudas) {
-  const list = document.getElementById('debts-list');
-  list.innerHTML = '';
-
-  if (deudas.length === 0) {
-    list.innerHTML = '<li><small>No hay deudas o créditos activos registrados.</small></li>';
-    return;
-  }
-
-  [...deudas].reverse().forEach(d => {
-    const li = document.createElement('li');
-    li.className = 'tx-item';
-    li.innerHTML = `
-      <div class="tx-info">
-        <strong>[${d.Tipo}] ${d.Cuenta} ${d.Descripción ? '· ' + d.Descripción : ''}</strong>
-        <small>${d.Fecha} · ${d['Estado / Cuotas'] || 'Activa'}</small>
-      </div>
-      <span class="tx-amount Crédito">${formatCOP(d.Monto)}</span>
-    `;
-    list.appendChild(li);
+  await enviarPayloadANube({
+    fecha: abonoMov.Fecha,
+    tipo: abonoMov.Tipo,
+    categoria: abonoMov.Categoría,
+    cuenta: abonoMov.Cuenta,
+    cuentaDestino: '',
+    monto: abonoMov.Monto,
+    estado: abonoMov['Estado / Cuotas'],
+    descripcion: abonoMov.Descripción
   });
 }
 
