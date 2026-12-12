@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbxnBg5lbHhftZZIeUBmFMNgV0-2cJq1LDy7_B38am8Aqg3HEscKKVCRzJhee5UAruU2/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbywai6cEsh2-b30mdZKMa_QzXQxNiVscUpXaTnKm8Y4KEnU09kMpI0DOKp6POJp6bRd/exec';
 
 let todosLosMovimientos = [];
 let chartInstance = null;
