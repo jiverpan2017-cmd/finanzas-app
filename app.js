@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbywai6cEsh2-b30mdZKMa_QzXQxNiVscUpXaTnKm8Y4KEnU09kMpI0DOKp6POJp6bRd/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwXDuz1vsyDGJGz_AksZmpoyawW-Xn0jvNH6ZELEgKZwXLsJ1S00Irw18pJ78FsQ7Y0/exec';
 const STORAGE_KEY = 'finanzas_corp_movimientos_v3';
 
 let todosLosMovimientos = [];
@@ -24,8 +24,11 @@ const formatCOP = (num) =>
 
 document.addEventListener('DOMContentLoaded', () => {
   const hoy = new Date();
-  document.getElementById('fecha').valueAsDate = hoy;
-  document.getElementById('filtro-mes').value = hoy.toISOString().slice(0, 7);
+  const fechaEl = document.getElementById('fecha');
+  const filtroMesEl = document.getElementById('filtro-mes');
+
+  if (fechaEl) fechaEl.valueAsDate = hoy;
+  if (filtroMesEl) filtroMesEl.value = hoy.toISOString().slice(0, 7);
 
   const cacheLocal = localStorage.getItem(STORAGE_KEY);
   if (cacheLocal) {
@@ -37,33 +40,42 @@ document.addEventListener('DOMContentLoaded', () => {
 
   cargarDatos();
 
-  document.getElementById('btn-sync').addEventListener('click', cargarDatos);
-  document.getElementById('filtro-mes').addEventListener('change', filtrarYRenderizar);
-  document.getElementById('tx-form').addEventListener('submit', registrarMovimiento);
-  document.getElementById('abono-deuda-form').addEventListener('submit', procesarAbonoDeuda);
-  document.getElementById('eliminar-deuda-form').addEventListener('submit', procesarEliminarDeuda);
-  document.getElementById('tipo').addEventListener('change', ajustarFormularioPorTipo);
-  document.getElementById('btn-quick-salary').addEventListener('click', prepararSalarioRapido);
-  document.getElementById('btn-pdf').addEventListener('click', generarInformePDF);
+  document.getElementById('btn-sync')?.addEventListener('click', cargarDatos);
+  document.getElementById('filtro-mes')?.addEventListener('change', filtrarYRenderizar);
+  document.getElementById('btn-ver-todo')?.addEventListener('click', () => {
+    if (filtroMesEl) filtroMesEl.value = '';
+    filtrarYRenderizar();
+  });
+  document.getElementById('tx-form')?.addEventListener('submit', registrarMovimiento);
+  document.getElementById('abono-deuda-form')?.addEventListener('submit', procesarAbonoDeuda);
+  document.getElementById('eliminar-deuda-form')?.addEventListener('submit', procesarEliminarDeuda);
+  document.getElementById('tipo')?.addEventListener('change', ajustarFormularioPorTipo);
+  document.getElementById('btn-quick-salary')?.addEventListener('click', prepararSalarioRapido);
+  document.getElementById('btn-pdf')?.addEventListener('click', generarInformePDF);
 });
 
 function ajustarFormularioPorTipo() {
-  const tipo = document.getElementById('tipo').value;
+  const tipo = document.getElementById('tipo')?.value;
   const grupoDestino = document.getElementById('grupo-destino');
   const labelCuenta = document.getElementById('label-cuenta');
   const categoria = document.getElementById('categoria');
   const cuentaInput = document.getElementById('cuenta');
+  const destinoInput = document.getElementById('cuentaDestino');
+
+  if (!tipo || !categoria || !cuentaInput) return;
 
   if (tipo === 'Transferencia') {
-    grupoDestino.classList.remove('hidden');
-    labelCuenta.textContent = 'Cuenta Origen';
+    grupoDestino?.classList.remove('hidden');
+    if (labelCuenta) labelCuenta.textContent = 'Cuenta Origen';
     categoria.value = 'Transferencia Interna';
   } else {
-    grupoDestino.classList.add('hidden');
-    document.getElementById('cuentaDestino').value = '';
-    labelCuenta.textContent = TIPOS_DEUDA.includes(tipo)
-      ? `Nombre / Referencia (${tipo})`
-      : 'Cuenta';
+    grupoDestino?.classList.add('hidden');
+    if (destinoInput) destinoInput.value = '';
+    if (labelCuenta) {
+      labelCuenta.textContent = TIPOS_DEUDA.includes(tipo)
+        ? `Nombre / Referencia (${tipo})`
+        : 'Cuenta';
+    }
   }
 
   if (tipo === 'Tarjeta de Crédito' && !cuentaInput.value.toLowerCase().includes('tarjeta')) {
@@ -79,35 +91,73 @@ function ajustarFormularioPorTipo() {
 }
 
 function prepararSalarioRapido() {
-  document.getElementById('tipo').value = 'Ingreso';
+  const tipoEl = document.getElementById('tipo');
+  if (!tipoEl) return;
+  tipoEl.value = 'Ingreso';
   ajustarFormularioPorTipo();
   document.getElementById('categoria').value = 'Salario';
   document.getElementById('cuenta').value = 'Bancolombia';
   document.getElementById('estado').value = 'Recibido';
   document.getElementById('descripcion').value = 'Pago de salario';
-  document.getElementById('monto').focus();
+  document.getElementById('monto')?.focus();
+}
+
+function cargarDatosJSONP() {
+  return new Promise((resolve, reject) => {
+    const callbackName = 'cb_sheets_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const script = document.createElement('script');
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error('Tiempo de espera agotado en JSONP'));
+    }, 10000);
+
+    function cleanup() {
+      clearTimeout(timeout);
+      delete window[callbackName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+
+    window[callbackName] = (json) => {
+      cleanup();
+      resolve(json);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      reject(new Error('Error cargando script JSONP'));
+    };
+
+    const sep = API_URL.includes('?') ? '&' : '?';
+    script.src = `${API_URL}${sep}callback=${callbackName}&_=${Date.now()}`;
+    document.body.appendChild(script);
+  });
 }
 
 async function cargarDatos() {
   const statusEl = document.getElementById('sync-status');
-  statusEl.textContent = 'Sincronizando...';
+  if (statusEl) statusEl.textContent = 'Sincronizando...';
 
   try {
-    const res = await fetch(API_URL, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const json = await res.json();
+    let json = null;
 
-    if (json.status === 'ok' && Array.isArray(json.data)) {
+    try {
+      const res = await fetch(API_URL, { cache: 'no-store' });
+      if (res.ok) json = await res.json();
+    } catch (_) {
+      json = await cargarDatosJSONP();
+    }
+
+    if (json && json.status === 'ok' && Array.isArray(json.data)) {
       todosLosMovimientos = json.data;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
       filtrarYRenderizar();
-      statusEl.textContent = 'En línea con Sheets';
+      if (statusEl) statusEl.textContent = 'En línea con Sheets';
     } else {
       throw new Error('Respuesta inválida');
     }
   } catch (err) {
     console.warn('Error de conexión con Apps Script:', err);
-    statusEl.textContent = 'Modo local (revisa permisos Apps Script)';
+    if (statusEl) statusEl.textContent = 'Modo local (revisa permisos Apps Script)';
     filtrarYRenderizar();
   }
 }
@@ -143,14 +193,17 @@ async function registrarMovimiento(e) {
   todosLosMovimientos.push(nuevoMov);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
 
-  if (nuevoMov.Fecha && nuevoMov.Fecha.length >= 7) {
-    document.getElementById('filtro-mes').value = nuevoMov.Fecha.slice(0, 7);
+  const filtroMesEl = document.getElementById('filtro-mes');
+  if (filtroMesEl && nuevoMov.Fecha && nuevoMov.Fecha.length >= 7) {
+    filtroMesEl.value = nuevoMov.Fecha.slice(0, 7);
   }
   filtrarYRenderizar();
 
-  btn.disabled = true;
-  btn.textContent = 'Guardando en Sheets...';
-  statusEl.textContent = 'Enviando a la nube...';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Guardando en Sheets...';
+  }
+  if (statusEl) statusEl.textContent = 'Enviando a la nube...';
 
   await enviarPayloadANube({
     fecha: nuevoMov.Fecha,
@@ -163,12 +216,16 @@ async function registrarMovimiento(e) {
     descripcion: nuevoMov.Descripción
   });
 
-  document.getElementById('tx-form').reset();
-  document.getElementById('fecha').valueAsDate = new Date();
+  document.getElementById('tx-form')?.reset();
+  const fechaEl = document.getElementById('fecha');
+  if (fechaEl) fechaEl.valueAsDate = new Date();
   ajustarFormularioPorTipo();
-  btn.disabled = false;
-  btn.textContent = 'Guardar y actualizar';
-  statusEl.textContent = 'Actualizado en pantalla';
+
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = 'Guardar y actualizar';
+  }
+  if (statusEl) statusEl.textContent = 'Actualizado en pantalla';
 }
 
 function calcularDeudasYFacturas(todos) {
@@ -221,9 +278,9 @@ function calcularDeudasYFacturas(todos) {
 async function procesarAbonoDeuda(e) {
   e.preventDefault();
   const selectDeuda = document.getElementById('deuda-select');
-  const clave = selectDeuda.value;
-  const montoAbono = Number(document.getElementById('abono-monto').value) || 0;
-  const cuentaOrigen = document.getElementById('abono-cuenta').value;
+  const clave = selectDeuda?.value;
+  const montoAbono = Number(document.getElementById('abono-monto')?.value) || 0;
+  const cuentaOrigen = document.getElementById('abono-cuenta')?.value || 'Efectivo';
 
   if (!clave || montoAbono <= 0) {
     alert('Selecciona una deuda válida y un monto mayor a 0.');
@@ -249,8 +306,10 @@ async function procesarAbonoDeuda(e) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
   filtrarYRenderizar();
 
-  document.getElementById('abono-monto').value = '';
-  document.getElementById('sync-status').textContent = 'Abono aplicado';
+  const abonoMontoEl = document.getElementById('abono-monto');
+  if (abonoMontoEl) abonoMontoEl.value = '';
+  const statusEl = document.getElementById('sync-status');
+  if (statusEl) statusEl.textContent = 'Abono aplicado';
 
   await enviarPayloadANube({
     fecha: abonoMov.Fecha,
@@ -267,7 +326,7 @@ async function procesarAbonoDeuda(e) {
 async function procesarEliminarDeuda(e) {
   e.preventDefault();
   const selectEliminar = document.getElementById('eliminar-deuda-select');
-  const clave = selectEliminar.value;
+  const clave = selectEliminar?.value;
 
   if (!clave) {
     alert('No hay ninguna deuda seleccionada para eliminar.');
@@ -284,7 +343,8 @@ async function procesarEliminarDeuda(e) {
 
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todosLosMovimientos));
   filtrarYRenderizar();
-  document.getElementById('sync-status').textContent = `Deuda "${nombreDeuda}" eliminada`;
+  const statusEl = document.getElementById('sync-status');
+  if (statusEl) statusEl.textContent = `Deuda "${nombreDeuda}" eliminada`;
 
   await enviarPayloadANube({
     action: 'delete_debt',
@@ -294,7 +354,7 @@ async function procesarEliminarDeuda(e) {
 }
 
 function filtrarYRenderizar() {
-  const mesSeleccionado = document.getElementById('filtro-mes').value;
+  const mesSeleccionado = document.getElementById('filtro-mes')?.value;
   const filtrados = mesSeleccionado
     ? todosLosMovimientos.filter(m => String(m.Fecha || '').startsWith(mesSeleccionado))
     : todosLosMovimientos;
@@ -328,12 +388,17 @@ function actualizarUI(movimientosMes, todos) {
   const totalDeudas = deudasActivas.reduce((a, b) => a + b.saldo, 0);
   const deudasGenerales = totalDeudas + totalTarjetas;
 
-  document.getElementById('icon-total-ingresos').textContent = formatCOP(ingresos);
-  document.getElementById('icon-total-gastos').textContent = formatCOP(gastosMes);
-  document.getElementById('kpi-deudas').textContent = formatCOP(deudasGenerales);
-  document.getElementById('kpi-balance').textContent = formatCOP(ingresos - gastosMes - ahorrosMes);
-  document.getElementById('tabla-total').textContent = formatCOP(gastosMes);
-  document.getElementById('deudas-total').textContent = formatCOP(totalDeudas);
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setText('icon-total-ingresos', formatCOP(ingresos));
+  setText('icon-total-gastos', formatCOP(gastosMes));
+  setText('kpi-deudas', formatCOP(deudasGenerales));
+  setText('kpi-balance', formatCOP(ingresos - gastosMes - ahorrosMes));
+  setText('tabla-total', formatCOP(gastosMes));
+  setText('deudas-total', formatCOP(totalDeudas));
 
   renderTableroTipos(movimientosMes);
   renderTarjetasCredito(saldosTarjetas);
@@ -377,6 +442,7 @@ function renderTableroTipos(movimientosMes) {
 
 function renderTarjetasCredito(saldosTarjetas) {
   const container = document.getElementById('credit-cards-container');
+  if (!container) return;
   container.innerHTML = '';
 
   const tarjetas = Object.entries(saldosTarjetas).filter(([_, saldo]) => saldo > 0);
@@ -417,19 +483,23 @@ function renderTarjetasCredito(saldosTarjetas) {
     container.appendChild(cardEl);
 
     const rangeEl = document.getElementById(`cc-range-${idx}`);
-    rangeEl.addEventListener('input', (ev) => {
+    rangeEl?.addEventListener('input', (ev) => {
       const nuevoPct = Number(ev.target.value);
       porcentajesTarjeta[nombreTarjeta] = nuevoPct;
       const nuevoMonto = Math.round((saldoPendiente * nuevoPct) / 100);
       document.getElementById(`cc-pct-label-${idx}`).textContent = `${nuevoPct}%`;
       document.getElementById(`cc-pay-val-${idx}`).textContent = formatCOP(nuevoMonto);
       const btnPay = document.getElementById(`cc-btn-${idx}`);
-      btnPay.textContent = `Abonar ${formatCOP(nuevoMonto)} (${nuevoPct}%)`;
-      btnPay.onclick = () => registrarAbonoTarjeta(nombreTarjeta, nuevoMonto, nuevoPct);
+      if (btnPay) {
+        btnPay.textContent = `Abonar ${formatCOP(nuevoMonto)} (${nuevoPct}%)`;
+        btnPay.onclick = () => registrarAbonoTarjeta(nombreTarjeta, nuevoMonto, nuevoPct);
+      }
     });
 
-    document.getElementById(`cc-btn-${idx}`).onclick = () =>
-      registrarAbonoTarjeta(nombreTarjeta, montoAPagar, pct);
+    const btnPayInit = document.getElementById(`cc-btn-${idx}`);
+    if (btnPayInit) {
+      btnPayInit.onclick = () => registrarAbonoTarjeta(nombreTarjeta, montoAPagar, pct);
+    }
   });
 }
 
@@ -437,6 +507,7 @@ function renderDeudasConIconoYSelectores(deudasActivas) {
   const grid = document.getElementById('debt-icons-grid');
   const selectAbono = document.getElementById('deuda-select');
   const selectEliminar = document.getElementById('eliminar-deuda-select');
+  if (!grid || !selectAbono || !selectEliminar) return;
 
   const prevAbono = selectAbono.value;
   const prevEliminar = selectEliminar.value;
@@ -522,6 +593,7 @@ async function registrarAbonoTarjeta(nombreTarjeta, montoAbono, pct) {
 
 function renderTablaGastos(gastos) {
   const tbody = document.getElementById('gastos-tbody');
+  if (!tbody) return;
   tbody.innerHTML = '';
 
   if (gastos.length === 0) {
@@ -545,6 +617,7 @@ function renderTablaGastos(gastos) {
 
 function renderListaGeneral(movimientos) {
   const list = document.getElementById('tx-list');
+  if (!list) return;
   list.innerHTML = '';
 
   if (movimientos.length === 0) {
@@ -573,7 +646,9 @@ function renderListaGeneral(movimientos) {
 }
 
 function renderGrafico(categorias) {
-  const ctx = document.getElementById('expenseChart').getContext('2d');
+  const canvas = document.getElementById('expenseChart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
   if (chartInstance) chartInstance.destroy();
 
   chartInstance = new Chart(ctx, {
@@ -594,8 +669,10 @@ function renderGrafico(categorias) {
 }
 
 function generarInformePDF() {
-  const mes = document.getElementById('filtro-mes').value || 'general';
+  const mes = document.getElementById('filtro-mes')?.value || 'general';
   const elemento = document.getElementById('report-area');
+  if (!elemento || typeof html2pdf === 'undefined') return;
+
   const opciones = {
     margin: 0.4,
     filename: `Informe_Finanzas_${mes}.pdf`,
