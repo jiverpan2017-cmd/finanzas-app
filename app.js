@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbzVlw4FtoxEGapnqyFjGoKvBPx6fVuuMIwHTI9gTu6zm1R0ym1QjDQE45l8LYFy-HBY/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbywai6cEsh2-b30mdZKMa_QzXQxNiVscUpXaTnKm8Y4KEnU09kMpI0DOKp6POJp6bRd/exec';
 const STORAGE_KEY = 'finanzas_corp_movimientos_v3';
 
 let todosLosMovimientos = [];
